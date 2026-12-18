@@ -18,7 +18,7 @@ Use Xcode with Icon Composer support. The command above checks compilation witho
 
 The **Build public source** workflow compiles the public checkout for Apple Silicon and Intel without signing credentials, private startup data, or attached hardware. A successful build confirms compilation, not hardware behavior or notarization.
 
-The separate, manually started **Signed and notarized beta** workflow signs on a GitHub-hosted Mac, submits the package to Apple's notary service using an **app-specific password**, staples the accepted ticket, verifies it with Gatekeeper, and uploads the result to a draft GitHub prerelease. No App Store Connect API key is used. Notarization reports are retained as workflow artifacts, including Apple's rejection details when available. Signing material is removed from the temporary runner keychain when the job ends.
+The separate, manually started **Signed and notarized beta** workflow signs on a GitHub-hosted Mac, submits the package to Apple's notary service using an **app-specific password**, staples the accepted ticket, verifies it with Gatekeeper, and publishes the verified result as a GitHub prerelease. No App Store Connect API key is used. Notarization reports are retained as workflow artifacts, including Apple's rejection details when available. Signing material is removed from the temporary runner keychain when the job ends.
 
 Maintainer setup is documented in [the release configuration](RELEASE_CONFIGURATION.md). An unsigned CI build or locally signed development installer is not a notarized public release.
 
