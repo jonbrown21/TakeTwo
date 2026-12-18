@@ -57,7 +57,7 @@ jobs:
         working-directory: TakeTwo
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+        run: gh release edit v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
       - name: Preserve notarization reports
         if: always()
         uses: actions/upload-artifact@v4
