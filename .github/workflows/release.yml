@@ -1,0 +1,54 @@
+name: Signed and notarized beta
+on:
+  workflow_dispatch:
+    inputs:
+      driver_ref:
+        description: Exact EntregaDriver commit to build alongside TakeTwo
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: release-beta
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: macos-26
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: TakeTwo
+      - uses: actions/checkout@v4
+        with:
+          repository: jonbrown21/EntregaDriver
+          ref: ${{ inputs.driver_ref }}
+          path: EntregaDriver
+      - name: Prepare signing
+        working-directory: TakeTwo
+        env:
+          SIGNING_P12_BASE64: ${{ secrets.SIGNING_P12_BASE64 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: python3 Tools/release_credentials.py
+      - name: Build and notarize
+        working-directory: TakeTwo
+        env:
+          APPLICATION_IDENTITY: ${{ vars.APPLICATION_IDENTITY }}
+        run: |
+          bash ../EntregaDriver/Tools/build_libusb_universal.sh
+          python3 Tools/build_release.py --identity "$APPLICATION_IDENTITY" --keychain "$RUNNER_TEMP/release-signing/release.keychain-db" --output dist
+          python3 Tools/notarize.py dist/TakeTwo-0.1.0-beta.1.dmg --keychain "$RUNNER_TEMP/release-signing/release.keychain-db"
+          shasum -a 256 dist/*.dmg > dist/SHA256SUMS.txt
+      - name: Create draft prerelease
+        working-directory: TakeTwo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0-beta.1 dist/*.dmg dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title 'TakeTwo 0.1.0 beta 1' --notes-file RELEASE_NOTES.md
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release-signing/release.keychain-db" || true
+          rm -rf "$RUNNER_TEMP/release-signing"
