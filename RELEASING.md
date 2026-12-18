@@ -1,18 +1,11 @@
-# Release workflow
+# Releasing TakeTwo
 
-Run the manual GitHub Actions release workflow on a GitHub-hosted macOS runner with an Xcode version that supports the checked-in Icon Composer assets. Production build scripts are included; local research/test scripts are not published.
+Signed builds and notarization run in GitHub Actions. Configure the secrets and variables listed in [Release configuration](RELEASE_CONFIGURATION.md). Authentication uses an Apple account email and an app-specific password; no App Store Connect API key is required. This workflow distributes outside the Mac App Store.
 
-Configure the repository's `release` environment with:
+Run the manual release workflow after the public-source build passes. The workflow builds a universal DMG, signs it with Developer ID, submits it to Apple notarization, and requires Accepted status. It then staples and verifies the ticket and checks Gatekeeper before uploading the artifact and its SHA-256 checksum.
 
-- `SIGNING_P12_BASE64`: base64-encoded PKCS#12 containing the required Developer ID certificate/private-key identities.
-- `SIGNING_P12_PASSWORD`: that PKCS#12 export password.
-- `NOTARY_API_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`: App Store Connect API credentials authorized for notarization.
-- Variable `APPLICATION_IDENTITY`: complete Developer ID Application identity name.
+The workflow stages assets in a draft, then publishes the verified release automatically. The title and version identify it as beta software. It is marked Latest in GitHub so it appears beneath Releases on the repository homepage. A draft or failed notarization is not a downloadable public release. Products belong in release assets, not Git source history.
 
-For EntregaDriver also configure variable `INSTALLER_IDENTITY`, secrets `DRIVER_PROFILE_BASE64` and `MANAGER_PROFILE_BASE64` containing production profiles, and `STARTUP_IMAGE_BASE64` only after distribution terms are resolved. The driver profile must permit DriverKit, USB transport and serial family for the supported adapter.
+Signing identities live in encrypted Actions secrets and are imported into a temporary keychain on the GitHub runner. The workflow removes that temporary signing material on completion. Do not put credentials in source or logs.
 
-For TakeTwo, supply an exact EntregaDriver commit as `driver_ref`. Both repositories must be available before building. The source dependency is checked out beside TakeTwo.
-
-The workflow creates a **draft prerelease**, not an automatically published installer. Review hardware acceptance and distribution status before publishing the paired release. Generated products are attached to releases rather than committed to Git. Signing material is kept in a temporary keychain and removed when the job finishes.
-
-For local notarization, use `Tools/notarize.py ARTIFACT --keychain PATH --profile PROFILE` with a previously configured notarytool profile. A Developer ID certificate alone does not authenticate a notarization submission.
+Supply an exact EntregaDriver commit as `driver_ref`; it supplies shared build dependencies and does not install the driver.
