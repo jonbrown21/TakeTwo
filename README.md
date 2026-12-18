@@ -1,45 +1,56 @@
 <p align="center"><img src="Resources/IconArtwork/pre-tahoe%20App%20Icons/App%20Icon%20Exports/App%20Icon-macOS-Default-256%401x.png" width="128" alt="TakeTwo"></p>
 <h1 align="center">TakeTwo</h1>
 <p align="center">
+<a href="https://github.com/jonbrown21/TakeTwo/actions/workflows/build.yml"><img src="https://github.com/jonbrown21/TakeTwo/actions/workflows/build.yml/badge.svg" alt="Build public source"></a>
 <img src="https://img.shields.io/badge/status-0.1.0_beta-orange" alt="Beta">
 <img src="https://img.shields.io/badge/platform-macOS-blue" alt="macOS">
 <img src="https://img.shields.io/badge/sandbox-enabled-green" alt="Sandbox enabled">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-A simple photo-transfer app for vintage Apple QuickTake cameras. Connect a camera, load its photos, view them, and save copies to a folder or Apple Photos. The transfer tray is a staging area, not a photo-library replacement.
+Give your Apple QuickTake a second take. **TakeTwo** brings photos from vintage QuickTake cameras onto your Mac, where you can view them, save them to a folder, or send them to Apple Photos.
 
-**Beta status:** QuickTake 150 transfers and camera controls have been exercised on macOS 27.2.1 with an Entrega U1-D8 and the original Apple M0197 cable. Public notarized releases are pending the paired driver release and final distribution validation. QuickTake 100 protocol support is implemented but not physically verified; QuickTake 200 is not supported.
+You can also change camera settings and take a picture from the app. The preview shows your last captured photo; these cameras do not provide a live video feed.
 
-## Use
+## What you need
 
-1. Install the driver appropriate for your serial adapter. For Entrega U1-D8, use the separate [EntregaDriver](https://github.com/jonbrown21/EntregaDriver) package. TakeTwo uses the macOS serial port; it does not initialize the adapter or install firmware.
-2. Choose **Camera → Set Up Camera**, connect the cable, and turn on your QuickTake.
-3. Click **Load Photos**. Photos appear under **Imported Photos** as they transfer.
-4. Select photos, or leave the selection empty to export all. Use **Save to Folder** or **Export to Photos**. Command-A selects all; Command-click and Shift-click support multiple selection.
-5. **Clear Camera** deletes all photos on the camera after confirmation. **Delete This Photo / Delete X Photos** in the photo sidebar removes only staged copies from this Mac.
+- An Apple **QuickTake 100 or 150**. QuickTake 150 has been physically tested; QuickTake 100 support is implemented but still needs hardware testing. QuickTake 200 is not supported.
+- A Mac running **macOS 13 or later**. Builds target Apple Silicon and Intel; physical testing so far is on Apple Silicon with macOS 27.2.1.
+- A compatible camera cable and serial adapter with a working macOS driver.
 
-The Camera view contains camera controls and a preview of the most recently captured picture. It is not a live video feed. Imported Photos contains previews, metadata, and export actions. Previously staged photos remain until you remove them; clearing the camera does not erase staged copies.
+**Already have an Entrega U1-D8? Good news: there is a companion driver for it.** [EntregaDriver](https://github.com/jonbrown21/EntregaDriver) brings this old USB-to-Mac-serial adapter back as a normal macOS serial port. This combination has transferred QuickTake 150 photos using the original Apple M0197 cable.
 
-The app is sandboxed for both direct distribution and the planned Mac App Store version. Folder export uses a user-selected destination; Photos export requests permission. No cloud service or account is required.
+**Have another adapter? You can try that too.** TakeTwo connects through macOS serial ports and does not require an Entrega adapter or EntregaDriver. FTDI- and Prolific-based adapters are other paths to try with a driver compatible with your macOS version and the correct QuickTake serial cable. They have not been physically verified with TakeTwo yet. A DB9 adapter does **not** accept the round Mini-DIN-8 Apple cable directly; you need the camera cable wired for that connection. An adapter's connector shape alone does not establish compatibility.
 
-## Build
+If your adapter already provides a working serial port, no additional driver installation is needed. Otherwise, get the driver for your exact adapter model and macOS version from its manufacturer. EntregaDriver is only for the Entrega U1-D8.
 
-Clone the driver source beside this repository as `EntregaDriver`; it currently supplies shared transport interfaces and the bundled libusb dependency. No driver installation is necessary merely to build the app.
+## Download
 
-```sh
-git clone https://github.com/jonbrown21/EntregaDriver.git
-git clone https://github.com/jonbrown21/TakeTwo.git
-cd EntregaDriver && bash Tools/build_libusb_universal.sh
-cd ../TakeTwo
-xcodebuild -project QuickTakePOC.xcodeproj -scheme QuickTake \
-  -configuration Release build
-```
+Check [Releases](https://github.com/jonbrown21/TakeTwo/releases) for downloads. **A public notarized beta is not available yet.** Source is available now; installation downloads will be added after signing, notarization, and release validation are complete.
 
-Use Xcode with DriverKit/Icon Composer support and configure your signing team. The retained project filename is `QuickTakePOC.xcodeproj`; the product is **TakeTwo.app**. Deployment target is macOS 13, with physical testing on macOS 27.2.1 / Apple Silicon. Intel and older-system runtime compatibility need further testing. Adapter driver compatibility is separate from the app's deployment target.
+## Get your photos
+
+1. Connect your camera through the serial adapter and turn it on.
+2. Open TakeTwo, select **Camera**, and click **Set Up Camera**.
+3. Click **Load Photos**. The pictures appear in **Imported Photos** as they transfer.
+4. Select the pictures you want, then choose **Save to Folder** or **Export to Photos**. Leave the selection empty to export everything. Use **Command-A** to select all, **Command-click** to select individual pictures, or **Shift-click** to select a range.
+
+Loading and exporting copy your pictures. They stay on the camera until you choose **Clear Camera** and confirm. That action erases **every photo on the camera**, not just your selection.
+
+Imported Photos is a temporary working tray, not an album library. Its copies remain between sessions until you remove them. **Delete This Photo** or **Delete X Photos** removes selected staged copies from your Mac; it does not erase photos on the camera or copies you already exported. Clearing the camera likewise leaves staged copies intact.
+
+## Camera controls
+
+Select **Camera** to change supported settings or take a picture. When the camera has room, the center preview shows the most recent picture captured through the app. Use **Load Photos** to bring camera photos into the transfer tray.
+
+Select **Imported Photos** to browse pictures, enlarge them, inspect their metadata, and export them. The app asks permission before adding pictures to Apple Photos, and you choose the destination for folder exports. TakeTwo is sandboxed and requires no account or cloud service.
+
+## Build and contribute
+
+Interested in the source? See [Building TakeTwo](BUILDING.md) for dependencies and compilation, and [release configuration](RELEASE_CONFIGURATION.md) for maintainer signing instructions. These steps are for developers; they are not part of normal app setup.
 
 ## Attribution and license
 
 New application code is [MIT licensed](LICENSE). Camera protocol research draws on [JQuickTake](https://github.com/Crazylegstoo/JQuickTake), [Colin Leroy's a2tools](https://github.com/colinleroy/a2tools), and [libgphoto2](https://github.com/gphoto/libgphoto2). Image decoding uses Dave Coffin's dcraw, with its complete source and original terms included. libusb retains LGPL-2.1-or-later licensing. See [third-party notices](THIRD_PARTY.md).
 
-**Use at your own risk.** This is an independent hobbyist project without warranty, not an Apple product. Back up photographs before clearing a camera. App Store submission is planned; this repository does not imply App Store approval.
+**Use at your own risk.** This is an independent hobbyist project without warranty, not an Apple product. Back up photographs before clearing a camera.
