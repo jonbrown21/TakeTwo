@@ -33,3 +33,7 @@ Resources/*.pkg
 OriginalU1D8.json
 
 App/AdapterImages/*.image
+
+# Local development notes and legacy packaging
+Documentation/
+PHOTO_LIBRARY_MILESTONE.md
