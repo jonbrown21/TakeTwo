@@ -40,7 +40,7 @@ jobs:
           bash ../EntregaDriver/Tools/build_libusb_universal.sh
           python3 Tools/build_release.py --identity "$APPLICATION_IDENTITY" --keychain "$RUNNER_TEMP/release-signing/release.keychain-db" --output dist
           python3 Tools/notarize.py dist/TakeTwo-0.1.0-beta.1.dmg --keychain "$RUNNER_TEMP/release-signing/release.keychain-db"
-          shasum -a 256 dist/*.dmg > dist/SHA256SUMS.txt
+          (cd dist && shasum -a 256 *.dmg > SHA256SUMS.txt)
       - name: Create draft prerelease
         working-directory: TakeTwo
         env:
