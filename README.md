@@ -26,7 +26,9 @@ If your adapter already provides a working serial port, no additional driver ins
 
 ## Download
 
-Check [Releases](https://github.com/jonbrown21/TakeTwo/releases) for downloads. **A public notarized beta is not available yet.** Source is available now; installation downloads will be added after signing, notarization, and release validation are complete.
+**[Download TakeTwo 0.1.0 beta 1](https://github.com/jonbrown21/TakeTwo/releases/tag/v0.1.0-beta.1).** Open the DMG and drag TakeTwo to Applications. The download is Developer ID signed and notarized by Apple.
+
+This is a beta release; see the compatibility notes above. EntregaDriver’s public installer is still pending, so an Entrega adapter needs an existing working driver installation. Other adapters use their own macOS drivers.
 
 ## Get your photos
 
