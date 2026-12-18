@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Prepare a temporary GitHub-hosted runner keychain. Never print credentials."""
 import base64, json, os, pathlib, plistlib, secrets, subprocess
+required = ['SIGNING_P12_BASE64', 'SIGNING_P12_PASSWORD', 'APPLE_ID',
+            'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID']
+missing = [name for name in required if not os.environ.get(name, '').strip()]
+if missing:
+    raise SystemExit('Missing GitHub release settings: ' + ', '.join(missing))
 root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'release-signing'
 root.mkdir(mode=0o700, exist_ok=True)
 def run(*args):
-    subprocess.run(list(args), check=True, stdout=subprocess.DEVNULL)
+    result = subprocess.run(list(args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode:
+        # CalledProcessError includes argv, which can contain credentials.
+        raise SystemExit(f'{args[0]} {args[1]} failed (exit {result.returncode}); credentials were not logged.')
 def write(name, content):
     p = root / name
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -20,9 +28,11 @@ run('security','import',str(certificates),'-k',str(keychain),'-P',os.environ['SI
 run('security','set-key-partition-list','-S','apple-tool:,apple:,codesign:','-s','-k',password,str(keychain))
 # Only ephemeral GitHub-hosted runners call this script.
 run('security','list-keychains','-d','user','-s',str(keychain))
-key = write('notary.p8', os.environ['NOTARY_API_KEY'].encode())
-run('xcrun','notarytool','store-credentials','release-notary','--key',str(key),
-    '--key-id',os.environ['NOTARY_KEY_ID'],'--issuer',os.environ['NOTARY_ISSUER_ID'],'--keychain',str(keychain))
+run('xcrun','notarytool','store-credentials','release-notary',
+    '--apple-id',os.environ['APPLE_ID'],
+    '--team-id',os.environ['APPLE_TEAM_ID'],
+    '--password',os.environ['APPLE_APP_SPECIFIC_PASSWORD'],
+    '--keychain',str(keychain))
 config={'keychain':str(keychain)}
 for env,keyname in [('DRIVER_PROFILE_BASE64','driver_profile'),('MANAGER_PROFILE_BASE64','manager_profile')]:
     if os.environ.get(env):
