@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Prepare a temporary GitHub-hosted runner keychain. Never print credentials."""
 import base64, json, os, pathlib, plistlib, secrets, subprocess
+if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
+    raise SystemExit('Signing setup runs only on a GitHub-hosted Actions runner; no local keychain was accessed.')
 required = ['SIGNING_P12_BASE64', 'SIGNING_P12_PASSWORD', 'APPLE_ID',
             'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID']
 if 'DRIVER_PROFILE_BASE64' in os.environ:
