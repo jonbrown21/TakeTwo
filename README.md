@@ -1,8 +1,8 @@
 <p align="center"><img src="Resources/IconArtwork/pre-tahoe%20App%20Icons/App%20Icon%20Exports/App%20Icon-macOS-Default-256%401x.png" width="128" alt="TakeTwo"></p>
 <h1 align="center">TakeTwo</h1>
 <p align="center">
-<a href="https://github.com/jonbrown21/TakeTwo/releases/download/v0.1.0-beta.1/TakeTwo-0.1.0-beta.1.dmg"><img src="https://img.shields.io/badge/Download_TakeTwo_Beta-macOS_DMG-007AFF?style=for-the-badge" alt="Download TakeTwo Beta for macOS"></a><br>
-<a href="https://github.com/jonbrown21/TakeTwo/releases/tag/v0.1.0-beta.1">Release notes · 0.1.0 beta 1</a>
+<a href="https://github.com/jonbrown21/TakeTwo/releases/download/v0.1.0-beta.2/TakeTwo-0.1.0-beta.2.dmg"><img src="https://img.shields.io/badge/Download_TakeTwo_Beta-macOS_DMG-007AFF?style=for-the-badge" alt="Download TakeTwo Beta for macOS"></a><br>
+<a href="https://github.com/jonbrown21/TakeTwo/releases/tag/v0.1.0-beta.2">Release notes · 0.1.0 beta 2</a>
 </p>
 <p align="center">
 <a href="https://github.com/jonbrown21/TakeTwo/actions/workflows/build.yml"><img src="https://github.com/jonbrown21/TakeTwo/actions/workflows/build.yml/badge.svg" alt="Build public source"></a>
@@ -30,7 +30,7 @@ If your adapter already provides a working serial port, no additional driver ins
 
 ## Download
 
-**[Download TakeTwo 0.1.0 beta 1 — DMG](https://github.com/jonbrown21/TakeTwo/releases/download/v0.1.0-beta.1/TakeTwo-0.1.0-beta.1.dmg).** Open the DMG and drag TakeTwo to Applications. The download is Developer ID signed and notarized by Apple.
+**[Download TakeTwo 0.1.0 beta 2 — DMG](https://github.com/jonbrown21/TakeTwo/releases/download/v0.1.0-beta.2/TakeTwo-0.1.0-beta.2.dmg).** Open the DMG and drag TakeTwo to Applications. The download is Developer ID signed and notarized by Apple.
 
 This is a beta release; see the compatibility notes above. EntregaDriver’s public installer is still pending, so an Entrega adapter needs an existing working driver installation. Other adapters use their own macOS drivers.
 
