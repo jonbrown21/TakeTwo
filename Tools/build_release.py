@@ -66,7 +66,7 @@ def main():
         disk.mkdir()
         shutil.copytree(app, disk / "TakeTwo.app", symlinks=True)
         (disk / "Applications").symlink_to("/Applications")
-        dmg = args.output / "TakeTwo-0.1.0-beta.1.dmg"
+        dmg = args.output / "TakeTwo-0.1.0-beta.2.dmg"
         run("hdiutil", "create", "-volname", "TakeTwo", "-srcfolder", disk, "-format", "UDZO", dmg)
         run("codesign", "--timestamp", "--sign", args.identity, *keychain, dmg)
         print(dmg)

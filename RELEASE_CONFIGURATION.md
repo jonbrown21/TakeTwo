@@ -26,6 +26,6 @@ The credentials script validates required settings before preparing the runner. 
 
 The release workflow requires `driver_ref`: the exact EntregaDriver commit used for the app's shared build dependency. The source-build workflow pins a known commit independently. TakeTwo does not embed or activate the DriverKit extension; users install their adapter's driver separately.
 
-The release artifact is `TakeTwo-0.1.0-beta.1.dmg`. It contains the sandboxed app and an Applications shortcut.
+The release artifact is `TakeTwo-0.1.0-beta.2.dmg`. It contains the sandboxed app and an Applications shortcut.
 
 Signing setup refuses to run outside a GitHub-hosted Actions runner. This prevents accidental access to a maintainer’s local keychains.

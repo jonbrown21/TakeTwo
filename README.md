@@ -14,11 +14,11 @@
 
 Give your Apple QuickTake a second take. **TakeTwo** brings photos from vintage QuickTake cameras onto your Mac, where you can view them, save them to a folder, or send them to Apple Photos.
 
-You can also change camera settings and take a picture from the app. The preview shows your last captured photo; these cameras do not provide a live video feed.
+With QuickTake 100 and 150, you can also change camera settings and take a picture from the app. The preview shows your last captured photo; these cameras do not provide a live video feed.
 
 ## What you need
 
-- An Apple **QuickTake 100 or 150**. QuickTake 150 has been physically tested; QuickTake 100 support is implemented but still needs hardware testing. QuickTake 200 is not supported.
+- An Apple **QuickTake 100, 150, or 200**. QuickTake 200 support includes connecting, loading photos, previews, metadata, and exporting its original JPEGs. Use the controls on the 200 itself for shooting, settings, and deleting camera photos.
 - A Mac running **macOS 13 or later**. Builds target Apple Silicon and Intel; physical testing so far is on Apple Silicon with macOS 27.2.1.
 - A compatible camera cable and serial adapter with a working macOS driver.
 
@@ -36,12 +36,12 @@ This is a beta release; see the compatibility notes above. EntregaDriver’s pub
 
 ## Get your photos
 
-1. Connect your camera through the serial adapter and turn it on.
+1. Connect your camera through the serial adapter and turn it on. For QuickTake 200, use its matching serial cable and select playback mode; the 100/150 cable is not interchangeable.
 2. Open TakeTwo, select **Camera**, and click **Set Up Camera**.
 3. Click **Load Photos**. The pictures appear in **Imported Photos** as they transfer.
 4. Select the pictures you want, then choose **Save to Folder** or **Export to Photos**. Leave the selection empty to export everything. Use **Command-A** to select all, **Command-click** to select individual pictures, or **Shift-click** to select a range.
 
-Loading and exporting copy your pictures. They stay on the camera until you choose **Clear Camera** and confirm. That action erases **every photo on the camera**, not just your selection.
+Loading and exporting copy your pictures. For QuickTake 100/150, they stay on the camera until you choose **Clear Camera** and confirm. On QuickTake 200, manage camera deletion using the camera itself. **Clear Camera** erases every photo on the 100/150, not just your selection.
 
 Imported Photos is a temporary working tray, not an album library. Its copies remain between sessions until you remove them. **Delete This Photo** or **Delete X Photos** removes selected staged copies from your Mac; it does not erase photos on the camera or copies you already exported. Clearing the camera likewise leaves staged copies intact.
 
@@ -51,11 +51,17 @@ Select **Camera** to change supported settings or take a picture. When the camer
 
 Select **Imported Photos** to browse pictures, enlarge them, inspect their metadata, and export them. The app asks permission before adding pictures to Apple Photos, and you choose the destination for folder exports. TakeTwo is sandboxed and requires no account or cloud service.
 
+## Beta testing
+
+QuickTake 150 transfers and controls have been physically exercised on Apple Silicon with macOS 27.2.1. QuickTake 100 and 200 implementations have automated protocol checks but have not been physically tested by this project. The 200 implementation draws on documented working serial clients and preserves the camera's JPEG files without recompression. Intel and older macOS runtime testing remains outstanding.
+
 ## Build and contribute
 
 Interested in the source? See [Building TakeTwo](BUILDING.md) for dependencies and compilation, and [release configuration](RELEASE_CONFIGURATION.md) for maintainer signing instructions. These steps are for developers; they are not part of normal app setup.
 
 ## Attribution and license
+
+QuickTake 200 support builds on **Ilya Medvedev’s [Reverse Engineering the Apple QuickTake 200 in 2026](https://medvedev.im/articles/2026-06-07/quicktake-200)** and his [QuickTake 200 client](https://github.com/iam-medvedev/quicktake-200), with protocol behavior cross-checked against libgphoto2’s Fuji driver. Thank you for documenting and preserving this hardware.
 
 New application code is [MIT licensed](LICENSE). Camera protocol research draws on [JQuickTake](https://github.com/Crazylegstoo/JQuickTake), [Colin Leroy's a2tools](https://github.com/colinleroy/a2tools), and [libgphoto2](https://github.com/gphoto/libgphoto2). Image decoding uses Dave Coffin's dcraw, with its complete source and original terms included. libusb retains LGPL-2.1-or-later licensing. See [third-party notices](THIRD_PARTY.md).
 

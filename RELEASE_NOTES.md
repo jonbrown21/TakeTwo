@@ -1,12 +1,15 @@
-TakeTwo 0.1.0 beta 1 brings photos from Apple QuickTake cameras onto your Mac.
+TakeTwo 0.1.0 beta 2 adds Apple QuickTake 200 photo transfers.
 
-- Load camera photos into a staging tray, view larger previews, and inspect metadata.
-- Save selected photos to a folder or export them to Apple Photos.
-- Adjust supported camera controls and take a picture from the app.
-- Clear the camera only with explicit confirmation; staged copies are managed separately.
+- Connect a QuickTake 200 through a working macOS serial adapter and its matching camera cable.
+- Load photos into the transfer tray, view them, and save selected copies to a folder or Apple Photos.
+- Preserve the 200's original JPEG files and EXIF metadata without recompression.
+- Use the existing QuickTake 200 artwork throughout connection and camera views.
+- Verify packet checksums, lengths, and JPEG completeness before importing; restore serial speed after completed sessions.
 
-Download the DMG, open it, and drag TakeTwo to Applications. You need a working macOS serial adapter and the appropriate QuickTake cable. EntregaDriver is needed only for an Entrega U1-D8; other adapters use their own drivers.
+QuickTake 100/150 transfers and controls remain available. The 200 uses a different protocol; shooting, settings, and camera deletion use its physical controls. Put the 200 in playback mode before connecting.
 
-QuickTake 150 has been physically tested on Apple Silicon with macOS 27.2.1. QuickTake 100 support is implemented but not physically verified; QuickTake 200 is not supported. The universal app targets macOS 13 and later, with older-system and Intel runtime testing still needed.
+QuickTake 150 has been physically tested on Apple Silicon. QuickTake 100 and 200 have automated protocol coverage but have not been physically tested by this project. Intel and older macOS runtime testing remains outstanding.
 
-This is beta software, provided without warranty. Back up your pictures before clearing the camera.
+Thanks to Ilya Medvedev for [QuickTake 200 protocol research](https://medvedev.im/articles/2026-06-07/quicktake-200), and the libgphoto2 contributors for additional Fuji protocol documentation.
+
+Download the DMG and drag TakeTwo to Applications. This independent hobbyist beta is provided without warranty. Keep backups of your photos.

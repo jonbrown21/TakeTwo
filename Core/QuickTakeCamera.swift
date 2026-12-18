@@ -13,6 +13,11 @@ public struct CameraInfo: Codable, Sendable {
     public let quality: Int
     public let dateRaw: [UInt8]
     public let raw: [UInt8]
+    public var supportsCameraControls: Bool { model != "200" }
+    public init(quickTake200Pictures: Int) {
+        model = "200"; name = "QuickTake 200"; pictures = quickTake200Pictures
+        remaining = -1; batteryRaw = -1; flash = -1; quality = -1; dateRaw = []; raw = []
+    }
     public init(model: String, raw: [UInt8]) throws {
         guard raw.count == 128 else { throw EntregaError("Camera information is not 128 bytes") }
         self.model = model; self.raw = raw
@@ -27,6 +32,9 @@ public struct PictureInfo: Identifiable, Codable, Sendable {
     public let width: Int
     public let height: Int
     public let raw: [UInt8]
+    public init(quickTake200Number: Int, size: Int) {
+        id = quickTake200Number; self.size = size; width = 640; height = 480; raw = []
+    }
     public init(number: Int, raw: [UInt8]) throws {
         guard raw.count == 64 else { throw EntregaError("Picture header is not 64 bytes") }
         id = number; self.raw = raw
@@ -38,11 +46,18 @@ public final class QuickTakeCamera {
     public let transport: SerialTransport
     private let log: (String) -> Void
     private let sleep: (Double) -> Void
+    private var fuji: QuickTake200?
+    public func disconnect() { fuji?.disconnect(); fuji = nil; connected = false }
     public private(set) var model = "150"
-    public private(set) var connected = false
+    private var legacyConnected = false
+    public private(set) var connected: Bool {
+        get { fuji?.connected ?? legacyConnected }
+        set { legacyConnected = newValue }
+    }
+    private let preferredModel: String?
     public static let pingBytes: [UInt8] = [0x16, 0, 0, 0, 0, 0, 0]
-    public init(transport: SerialTransport, log: @escaping (String) -> Void = { _ in }, sleep: @escaping (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) {
-        self.transport = transport; self.log = log; self.sleep = sleep
+    public init(transport: SerialTransport, preferredModel: String? = nil, log: @escaping (String) -> Void = { _ in }, sleep: @escaping (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }) {
+        self.transport = transport; self.preferredModel = preferredModel; self.log = log; self.sleep = sleep
     }
     private func hex(_ bytes: [UInt8]) -> String { bytes.prefix(32).map { String(format: "%02x", $0) }.joined(separator: " ") + (bytes.count > 32 ? " … (\(bytes.count) bytes)" : "") }
     public func send(_ bytes: [UInt8]) throws {
@@ -73,8 +88,13 @@ public final class QuickTakeCamera {
     public func connect(baud: Int = 9600) throws -> CameraInfo {
         guard [9600, 19200, 38400, 57600].contains(baud) else { throw EntregaError("Unsupported camera baud rate") }
         connected = false
+        if preferredModel == "200" { try transport.prepare(); return try connect200(baud:baud) }
         try transport.prepare(); try transport.configure(baud: 9600, evenParity: false); try transport.wake()
-        let hello = try receive(7, timeout: 10)
+        let hello: [UInt8]
+        do { hello = try receive(7, timeout: 10) }
+        catch {
+            return try connect200(baud:baud)
+        }
         guard hello[0...1] == [0xa5, 0x5a] else { throw EntregaError("Unexpected camera greeting") }
         model = hello[3] == 0xc8 ? "150" : "100"
         var opening: [UInt8] = [0x5a,0xa5,0x55,0x05,0,0,UInt8(baud >> 8),UInt8(baud & 255),0,0x80,2,0]
@@ -87,7 +107,17 @@ public final class QuickTakeCamera {
         connected = true
         return try information()
     }
-    public func ping() throws { try send(Self.pingBytes); try ack() }
+    private func connect200(baud: Int) throws -> CameraInfo {
+        let camera = QuickTake200(transport:transport,log:log)
+        do {
+            let info = try camera.connect(baud:baud)
+            fuji = camera; model = "200"; connected = true; return info
+        } catch { camera.disconnect(); throw error }
+    }
+    public func ping() throws {
+        if let fuji { do { try fuji.ping() } catch { connected = false; throw error }; return }
+        try send(Self.pingBytes); try ack()
+    }
     public static func queryBytes(kind: UInt8, number: Int, size: Int) throws -> [UInt8] {
         guard [UInt8(0), 0x10, 0x21, 0x30].contains(kind), (0...255).contains(number), (1...0xffffff).contains(size),
               kind == 0x30 ? (number == 0 && size == 128) : number > 0 else { throw EntregaError("Invalid query parameters") }
@@ -96,6 +126,7 @@ public final class QuickTakeCamera {
     }
     public func query(kind: UInt8, number: Int, size: Int) throws -> [UInt8] {
         guard connected else { throw EntregaError("Connect the camera first") }
+        guard fuji == nil else { throw EntregaError("This query belongs to QuickTake 100/150") }
         let bytes = try Self.queryBytes(kind: kind, number: number, size: size)
         try ping(); try send(bytes); try ack(); try send([6])
         var result: [UInt8] = []
@@ -107,10 +138,14 @@ public final class QuickTakeCamera {
         }
         return result
     }
-    public func information() throws -> CameraInfo { try CameraInfo(model: model, raw: query(kind: 0x30, number: 0, size: 128)) }
-    public func picture(_ number: Int) throws -> PictureInfo { try PictureInfo(number: number, raw: query(kind: 0x21, number: number, size: 64)) }
-    public func thumbnail(_ number: Int) throws -> Data { Data(try query(kind: 0, number: number, size: 2400)) }
+    public func information() throws -> CameraInfo { if let fuji { return try fuji.information() }; return try CameraInfo(model: model, raw: query(kind: 0x30, number: 0, size: 128)) }
+    public func picture(_ number: Int) throws -> PictureInfo { if let fuji { return try fuji.picture(number) }; return try PictureInfo(number: number, raw: query(kind: 0x21, number: number, size: 64)) }
+    public func thumbnail(_ number: Int) throws -> Data {
+        if let fuji { return try fuji.image(fuji.picture(number)) }
+        return Data(try query(kind: 0, number: number, size: 2400))
+    }
     public func image(_ info: PictureInfo) throws -> Data {
+        if let fuji { return try fuji.image(info) }
         let payload = try query(kind: 0x10, number: info.id, size: info.size)
         var header = [UInt8](repeating: 0, count: 736)
         header.replaceSubrange(0..<4, with: Array((model == "150" ? "qktn" : "qktk").utf8))
@@ -143,6 +178,7 @@ public final class QuickTakeCamera {
     }
     public func change(_ change: Change) throws -> CameraInfo {
         guard connected else { throw EntregaError("Connect the camera first") }
+        guard fuji == nil else { throw EntregaError("Use the controls on the QuickTake 200 for this action.") }
         let bytes = try Self.changeBytes(change)
         try ping(); try send(bytes); try ack(timeout: 15)
         sleep(0.2)

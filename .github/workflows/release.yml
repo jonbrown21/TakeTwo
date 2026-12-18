@@ -39,25 +39,25 @@ jobs:
         run: |
           bash ../EntregaDriver/Tools/build_libusb_universal.sh
           python3 Tools/build_release.py --identity "$APPLICATION_IDENTITY" --keychain "$RUNNER_TEMP/release-signing/release.keychain-db" --output dist
-          python3 Tools/notarize.py dist/TakeTwo-0.1.0-beta.1.dmg --keychain "$RUNNER_TEMP/release-signing/release.keychain-db"
+          python3 Tools/notarize.py dist/TakeTwo-0.1.0-beta.2.dmg --keychain "$RUNNER_TEMP/release-signing/release.keychain-db"
           (cd dist && shasum -a 256 *.dmg > SHA256SUMS.txt)
       - name: Create draft prerelease
         working-directory: TakeTwo
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            test "$(gh release view v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-            gh release upload v0.1.0-beta.1 dist/*.dmg dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes-file RELEASE_NOTES.md
+          if gh release view v0.1.0-beta.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh release view v0.1.0-beta.2 --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+            gh release upload v0.1.0-beta.2 dist/*.dmg dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit v0.1.0-beta.2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes-file RELEASE_NOTES.md
           else
-            gh release create v0.1.0-beta.1 dist/*.dmg dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title 'TakeTwo 0.1.0 beta 1' --notes-file RELEASE_NOTES.md
+            gh release create v0.1.0-beta.2 dist/*.dmg dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title 'TakeTwo 0.1.0 beta 2' --notes-file RELEASE_NOTES.md
           fi
       - name: Publish verified beta
         working-directory: TakeTwo
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit v0.1.0-beta.1 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+        run: gh release edit v0.1.0-beta.2 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
       - name: Preserve notarization reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -57,9 +57,11 @@ struct PhotoLibraryView: View {
                 VStack(spacing:0) {
                     if !onCamera && (!photos.isEmpty || (model.info?.pictures ?? 0) > 0) {
                         HStack {
-                            Button("Clear Camera",role:.destructive) { confirmEraseWithoutExport = true }
-                                .buttonStyle(.bordered).tint(.red)
-                                .disabled(model.busy || (model.info?.pictures ?? 0) == 0)
+                            if model.supportsCameraControls {
+                                Button("Clear Camera",role:.destructive) { confirmEraseWithoutExport = true }
+                                    .buttonStyle(.bordered).tint(.red)
+                                    .disabled(model.busy || (model.info?.pictures ?? 0) == 0)
+                            }
                             Spacer()
                             Button(selected.isEmpty ? "Save All to Folder…" : "Save \(selected.count) to Folder…") { export(selected.isEmpty ? model.library : selected,originals:false) }
                                 .disabled(model.busy || photos.isEmpty)
@@ -238,8 +240,10 @@ struct PhotoLibraryView: View {
     private var cameraTransferActions: some View {
         HStack(spacing:10) {
             Button("Load Photos",action:loadCameraPhotos).buttonStyle(.borderedProminent)
-            Button("Clear Camera",role:.destructive) { confirmEraseWithoutExport = true }
-                .buttonStyle(.bordered).tint(.red)
+            if model.supportsCameraControls {
+                Button("Clear Camera",role:.destructive) { confirmEraseWithoutExport = true }
+                    .buttonStyle(.bordered).tint(.red)
+            }
         }.disabled(model.busy || (model.info?.pictures ?? 0) == 0)
     }
     private var cameraWorkspace: some View {
@@ -267,7 +271,7 @@ struct PhotoLibraryView: View {
                     } else {
                         VStack(spacing:14) {
                             Image(systemName:"camera").font(.system(size:48,weight:.light))
-                            Text("Your next picture appears here.").font(.callout)
+                            Text(model.info?.model == "200" ? "Load photos from your camera." : "Your next picture appears here.").font(.callout)
                         }.foregroundStyle(.secondary)
                     }
                     if model.capturing {
@@ -301,7 +305,7 @@ struct PhotoLibraryView: View {
                             .onChange(of:cameraNameFocused) { focused in if !focused { cancelCameraNameEdit() } }
                     } else {
                         Text(model.info?.name ?? "Camera not connected").font(.system(size:22,weight:.bold)).multilineTextAlignment(.center)
-                        if model.info != nil {
+                        if model.supportsCameraControls {
                             Button {
                                 cameraName = model.info?.name ?? ""
                                 editingCameraName = true
@@ -321,7 +325,12 @@ struct PhotoLibraryView: View {
                 if model.checkingConnection {
                     Text("Checking camera…").font(.caption).foregroundStyle(.secondary)
                 }
-                CameraLCD(info:model.info).opacity(model.checkingConnection ? 0.5 : 1)
+                if model.info?.model == "200" {
+                    Text("\(model.info?.pictures ?? 0) photos").font(.title2).frame(maxWidth:.infinity)
+                } else {
+                    CameraLCD(info:model.info).opacity(model.checkingConnection ? 0.5 : 1)
+                }
+                if model.info?.model != "200" {
                 VStack(alignment:.leading,spacing:12) {
                     VStack(alignment:.leading,spacing:6) {
                         Text("Flash")
@@ -338,6 +347,7 @@ struct PhotoLibraryView: View {
                     }
                     Button { model.change(.capture) } label: { Label("Take a Picture",systemImage:"camera.aperture").frame(maxWidth:.infinity) }.buttonStyle(.borderedProminent).disabled(model.info == nil || model.info?.remaining == 0)
                 }.disabled(model.busy || model.info == nil)
+                }
                 DisclosureGroup("Advanced connection settings") {
                     Picker("Transfer speed",selection:$model.baud) { ForEach([9600,19200,38400,57600],id:\.self) { Text(String($0)).tag($0) } }.disabled(model.busy)
                     Text("How fast photos travel over the cable. This does not change image quality. Leave 57600 selected; try 9600 only when troubleshooting transfers.").font(.caption).foregroundStyle(.secondary)
@@ -351,7 +361,7 @@ struct PhotoLibraryView: View {
         cameraName = model.info?.name ?? ""
     }
     private func confirm(_ change:QuickTakeCamera.Change) { pending = change; confirmation = true }
-    private func openOriginals() { let p=NSOpenPanel();p.allowsMultipleSelection=true;p.canChooseDirectories=false;p.allowedContentTypes=[UTType(filenameExtension:"qtk") ?? .data];if p.runModal() == .OK {model.importFiles(p.urls)} }
+    private func openOriginals() { let p=NSOpenPanel();p.allowsMultipleSelection=true;p.canChooseDirectories=false;p.allowedContentTypes=[UTType(filenameExtension:"qtk") ?? .data, .jpeg];if p.runModal() == .OK {model.importFiles(p.urls)} }
     private func export(_ photos:[PhotoRecord],originals:Bool) { let p=NSOpenPanel();p.canChooseDirectories=true;p.canChooseFiles=false;p.canCreateDirectories=true;p.prompt="Save";if p.runModal() == .OK,let folder=p.url {model.export(photos,fromCamera:false,to:folder,originals:originals)} }
 }
 struct ActivityLogView: View {
@@ -511,15 +521,22 @@ struct PhotoDetailsView: View {
             if let image = NSImage(contentsOf:base.appendingPathComponent(photo.preview)) { Image(nsImage:image).resizable().aspectRatio(contentMode:.fit) }
             Text(photo.title).font(.title2.bold())
             LabeledContent("Dimensions",value:"\(photo.width) × \(photo.height)")
-            LabeledContent("Original format",value:"QuickTake QTK")
+            LabeledContent("Original format",value:photo.isJPEGOriginal ? "JPEG" : "QuickTake QTK")
             LabeledContent("Preview",value:"JPEG")
             LabeledContent("Imported",value:photo.importedAt.formatted(date:.abbreviated,time:.shortened))
             if let data = try? Data(contentsOf:base.appendingPathComponent(photo.original)),data.count >= 74 {
                 LabeledContent("File size",value:ByteCountFormatter.string(fromByteCount:Int64(data.count),countStyle:.file))
+                if photo.isJPEGOriginal {
+                    LabeledContent("Camera",value:"QuickTake 200")
+                    if let date = PhotoFiles.jpegCaptureDate(data) {
+                        LabeledContent("Camera date",value:date)
+                    }
+                } else {
                 LabeledContent("Camera",value:String(data:data.prefix(4),encoding:.ascii) == "qktn" ? "QuickTake 150" : "QuickTake 100")
                 LabeledContent("Quality",value:data[34] == 16 ? "High" : "Standard")
                 Text("Camera date (as recorded)").font(.caption).foregroundStyle(.secondary)
                 Text(String(format:"%02d/%02d/%02d %02d:%02d:%02d",Int(data[23]),Int(data[24]),Int(data[25]),Int(data[26]),Int(data[27]),Int(data[28]))).font(.system(.caption,design:.monospaced))
+                }
             }
         }.padding(20) }
         }

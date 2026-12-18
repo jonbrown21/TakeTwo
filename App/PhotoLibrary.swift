@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import IOKit
 import Photos
+import ImageIO
 import EntregaDriver
 import QuickTakeCore
 
@@ -15,6 +16,8 @@ struct PhotoRecord: Codable, Identifiable, Hashable {
     let original: String
     let preview: String
     let importedAt: Date
+    var isJPEGOriginal: Bool { original.lowercased().hasSuffix(".jpg") }
+    var originalExtension: String { isJPEGOriginal ? ".jpg" : ".qtk" }
 }
 struct CameraCapabilities {
     let canCapture = true
@@ -32,8 +35,32 @@ enum PhotoFiles {
         guard try Data(contentsOf:target) == data else { throw EntregaError("Copy verification failed; source preserved") }
     }
 
+    static func jpegCaptureDate(_ data: Data) -> String? {
+        guard let source = CGImageSourceCreateWithData(data as CFData,nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString:Any] else { return nil }
+        return exif[kCGImagePropertyExifDateTimeOriginal] as? String
+    }
+
     static func decode(_ original: URL, number: Int, into directory: URL) throws -> PhotoRecord {
         let data = try Data(contentsOf: original)
+        if data.starts(with:[0xff,0xd8]) {
+            guard data.count < 2_000_000, data.suffix(2) == Data([0xff,0xd9]),
+                  let source = CGImageSourceCreateWithData(data as CFData,nil),
+                  CGImageSourceGetType(source) as String? == "public.jpeg",
+                  CGImageSourceGetStatus(source) == .statusComplete,
+                  let image = CGImageSourceCreateImageAtIndex(source,0,nil),
+                  image.width > 0, image.width <= 4096, image.height > 0, image.height <= 4096 else {
+                throw EntregaError("Incomplete or invalid camera JPEG")
+            }
+            let id = SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined()
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+            let jpeg = directory.appendingPathComponent(id + ".jpg")
+            if FileManager.default.fileExists(atPath:jpeg.path) {
+                guard try Data(contentsOf:jpeg) == data else { throw EntregaError("An existing original is damaged. Neither copy was overwritten.") }
+            } else { try data.write(to:jpeg,options:.atomic) }
+            return PhotoRecord(id:id,title:String(format:"Photo %02d",number),number:number,width:image.width,height:image.height,original:jpeg.lastPathComponent,preview:jpeg.lastPathComponent,importedAt:Date())
+        }
         guard data.count > 736, data.count < 2_000_000,
               ["qktn", "qktk"].contains(String(data: data.prefix(4), encoding: .ascii) ?? "") else { throw EntregaError("Not a supported QuickTake original") }
         let payloadLength = Int(data[9]) << 16 | Int(data[10]) << 8 | Int(data[11])
@@ -98,6 +125,7 @@ enum PhotoFiles {
     @Published var expectedCount = 0
     @Published var cancelRequested = false
     let capabilities = CameraCapabilities()
+    var supportsCameraControls: Bool { info?.supportsCameraControls ?? false }
     let libraryURL: URL
     let cacheURL: URL
     private let queue = DispatchQueue(label:"QuickTake.photo-work",qos:.userInitiated)
@@ -203,6 +231,7 @@ enum PhotoFiles {
         guard !busy else { return }
         guard selectedAvailable else { info = nil; checkingConnection = false; lastError = "No ready camera port. Install your adapter’s driver separately, then refresh devices."; return }
         let port = serialPorts.first{$0.id == selectedPort}, baud = self.baud
+        let preferredModel = info?.model
         let entregaPort = adapterDevices.contains { $0.vendor == 0x1645 && $0.product == 0x0083 && $0.port == port?.path }
         checkingConnection = true
         start("Checking camera connection…",quiet:quiet) {
@@ -211,7 +240,8 @@ enum PhotoFiles {
             defer { serial?.close() }
             if let port { let channel = try SystemSerialTransport(port:port,wakeLine:entregaPort ? .rts : .dtr); serial = channel; transport = channel }
             else { throw EntregaError("Selected port disconnected") }
-            let camera = QuickTakeCamera(transport:transport,log:{ line in DispatchQueue.main.async { self.append(line) } })
+            let camera = QuickTakeCamera(transport:transport,preferredModel:preferredModel,log:{ line in DispatchQueue.main.async { self.append(line) } })
+            defer { camera.disconnect() }
             let info: CameraInfo
             do { info = try camera.connect(baud:baud) }
             catch { DispatchQueue.main.async { self.info = nil; self.connectionIssue = "Camera not responding. Wake it or check its batteries, then reconnect."; self.requestedCameraBrowse = false }; throw error }
@@ -250,7 +280,7 @@ enum PhotoFiles {
                 let temporary = directory.appendingPathComponent(UUID().uuidString + ".qtk")
                 try data.write(to:temporary); defer { try? FileManager.default.removeItem(at:temporary) }
                 let photo = try PhotoFiles.decode(temporary,number:n,into:directory)
-                for name in [photo.original,photo.preview] {
+                for name in Set([photo.original,photo.preview]) {
                     try PhotoFiles.copyVerified(from:directory.appendingPathComponent(name),to:self.libraryURL.appendingPathComponent(name))
                 }
                 if !imported.contains(where:{$0.id == photo.id}) { imported.append(photo) }
@@ -268,7 +298,7 @@ enum PhotoFiles {
         start("Copying \(photos.count) photos into your library") {
             try FileManager.default.createDirectory(at:destination,withIntermediateDirectories:true)
             for photo in photos where !saved.contains(where:{$0.id == photo.id}) {
-                for name in [photo.original,photo.preview] {
+                for name in Set([photo.original,photo.preview]) {
                     let target = destination.appendingPathComponent(name)
                     try PhotoFiles.copyVerified(from:cache.appendingPathComponent(name),to:target)
                 }
@@ -319,7 +349,7 @@ enum PhotoFiles {
         if fromCamera {
             try FileManager.default.createDirectory(at:libraryURL,withIntermediateDirectories:true)
             for photo in photos {
-                for name in [photo.original,photo.preview] {
+                for name in Set([photo.original,photo.preview]) {
                     try PhotoFiles.copyVerified(from:cacheURL.appendingPathComponent(name),to:libraryURL.appendingPathComponent(name))
                 }
                 if !saved.contains(where:{$0.id == photo.id}) { saved.append(photo) }
@@ -333,7 +363,7 @@ enum PhotoFiles {
     }
     func export(_ photos:[PhotoRecord], fromCamera:Bool, to folder:URL, originals:Bool) {
         guard !busy, !photos.isEmpty, !fromCamera || isCompleteCameraTransfer(photos) else { return }
-        let offerDeletion = isCompleteCameraTransfer(cameraPhotos) && Set(cameraPhotos.map(\.id)).isSubset(of:Set(photos.map(\.id)))
+        let offerDeletion = supportsCameraControls && isCompleteCameraTransfer(cameraPhotos) && Set(cameraPhotos.map(\.id)).isSubset(of:Set(photos.map(\.id)))
         let source = fromCamera ? cacheURL : libraryURL
         let targetRoot = folder.resolvingSymlinksInPath().standardizedFileURL.path
         let temporaryRoot = libraryURL.resolvingSymlinksInPath().standardizedFileURL.path
@@ -348,7 +378,7 @@ enum PhotoFiles {
             defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
             var receipts = self.completedExports
             for (index,photo) in photos.enumerated() {
-                let filename = photo.title + "-" + photo.id.prefix(8) + (originals ? ".qtk" : ".jpg")
+                let filename = photo.title + "-" + photo.id.prefix(8) + (originals ? photo.originalExtension : ".jpg")
                 let target = folder.appendingPathComponent(filename)
                 guard !FileManager.default.fileExists(atPath:target.path) else { throw EntregaError("\(filename) already exists. Choose another folder to preserve it.") }
                 try PhotoFiles.copyVerified(from:source.appendingPathComponent(originals ? photo.original : photo.preview),to:target)
@@ -372,7 +402,7 @@ extension PhotoLibraryModel {
     var photosAvailable:Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.Photos") != nil }
     func sendToPhotos(_ photos:[PhotoRecord],fromCamera:Bool = false) {
         guard !busy, !photos.isEmpty, !fromCamera || isCompleteCameraTransfer(photos) else { return }
-        let offerDeletion = isCompleteCameraTransfer(cameraPhotos) && Set(cameraPhotos.map(\.id)).isSubset(of:Set(photos.map(\.id)))
+        let offerDeletion = supportsCameraControls && isCompleteCameraTransfer(cameraPhotos) && Set(cameraPhotos.map(\.id)).isSubset(of:Set(photos.map(\.id)))
         let source = fromCamera ? cacheURL : libraryURL
         busy = true; exportSuccess = nil; cameraDeletionOffered = false; lastError = nil; progress = 0; status = "Waiting for Photos permission…"
         PHPhotoLibrary.requestAuthorization(for:.addOnly) { permission in
@@ -410,7 +440,7 @@ extension PhotoLibraryModel {
         var remaining = library
         start("Deleting transferred photos") {
             for photo in targets {
-                for name in [photo.original,photo.preview] {
+                for name in Set([photo.original,photo.preview]) {
                     let file = directory.appendingPathComponent(name).standardizedFileURL
                     guard file.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath() else {
                         throw EntregaError("Invalid transfer file path")
@@ -442,7 +472,7 @@ extension PhotoLibraryModel {
                 }
             }
             for photo in photos {
-                for root in [directory,cache] { for name in [photo.original,photo.preview] {
+                for root in [directory,cache] { for name in Set([photo.original,photo.preview]) {
                     let file = root.appendingPathComponent(name)
                     if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.trashItem(at:file,resultingItemURL:nil) }
                 } }
@@ -460,7 +490,7 @@ extension PhotoLibraryModel {
     }
     // Separate explicit destructive action: no export prerequisite.
     func eraseCameraWithoutExportAfterConfirmation() {
-        guard !busy, let expected = info, expected.pictures > 0 else { return }
+        guard !busy, supportsCameraControls, let expected = info, expected.pictures > 0 else { return }
         session("Deleting camera photos…") { camera,current,cancel in
             guard current.model == expected.model, current.name == expected.name, current.pictures == expected.pictures else {
                 throw EntregaError("The camera changed. Review it and confirm deletion again.")
