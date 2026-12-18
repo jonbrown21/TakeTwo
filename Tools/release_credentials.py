@@ -3,6 +3,8 @@
 import base64, json, os, pathlib, plistlib, secrets, subprocess
 required = ['SIGNING_P12_BASE64', 'SIGNING_P12_PASSWORD', 'APPLE_ID',
             'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID']
+if 'DRIVER_PROFILE_BASE64' in os.environ:
+    required += ['DRIVER_PROFILE_BASE64', 'MANAGER_PROFILE_BASE64']
 missing = [name for name in required if not os.environ.get(name, '').strip()]
 if missing:
     raise SystemExit('Missing GitHub release settings: ' + ', '.join(missing))
